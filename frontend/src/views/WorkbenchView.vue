@@ -117,6 +117,13 @@
         </div>
       </div>
     </aside>
+
+    <!-- 数字化采集与技艺图谱共用片段借阅权限面板 -->
+    <ClipLoanPanel
+      v-if="showClipPanel"
+      :digitization-id="activeDigitizationId"
+      :skill-card-id="activeSkillCardId"
+    />
   </section>
 </template>
 
@@ -131,6 +138,7 @@ import {
   runAction as applyAction,
 } from '@/api/backend-service'
 import { fetchJson } from '@/api/client'
+import ClipLoanPanel from '@/components/ClipLoanPanel.vue'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -155,6 +163,16 @@ const chainEdges = ref<any[]>([])
 const showHeritageChainButton = computed(() =>
   ['skill_card', 'artisan'].includes(meta.key)
 )
+// 数字化采集看本资源的片段，技艺图谱看本技艺的片段台账。
+const showClipPanel = computed(() => ['digitization', 'skill_card'].includes(meta.key))
+const activeDigitizationId = computed(() => {
+  if (meta.key !== 'digitization') return 0
+  return Number((rows.value[0] as any)?.id || 1)
+})
+const activeSkillCardId = computed(() => {
+  if (meta.key === 'skill_card') return Number((rows.value[0] as any)?.id || 1)
+  return 1
+})
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },

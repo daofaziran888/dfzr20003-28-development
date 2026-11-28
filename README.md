@@ -16,8 +16,11 @@
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/clip_loan.py 片段借阅权限接口（/api/clips）
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
+│   ├── app/services/clip_loan.py 片段借用、播放回执与教材隔离
 │   ├── app/services/base.py     共享服务骨架
+│   ├── app/clip_store.py     片段/借阅凭证/回执台账
 │   └── app/store.py          内存数据仓库与示例数据
 ├── .gitignore
 └── docker-compose.yml
@@ -68,6 +71,36 @@ npm run dev
 | 知识产权 | `ip_right` | 权属登记 | 权利类型、权利人、登记日期 |
 | 传承评估 | `evaluation` | 评估报告 | 评估对象、评估周期、评分结果 |
 | 濒危抢救 | `emer_rescue` | 抢救项目 | 濒危等级、抢救方案、实施团队 |
+
+## 片段借阅权限
+
+数字化采集除了设备、规格与入库动作，还把口述录音拆成带播放范围的片段：
+`本班现场`（禁公开，只准原授权班次封闭课堂播放）和 `公开`（工序解说，可进公开版教材）。
+技艺图谱不再直接把媒体交给课程，而是按“教学片段借阅凭证”向具体课次发放可播放段落，
+每次实际投放都登记播放回执。相关接口在 `/api/clips`：
+
+| 场景 | 接口 |
+| --- | --- |
+| 查看某资源/技艺拆出的片段 | `GET /api/clips?digitization_id=1` |
+| 登记片段与播放范围 | `POST /api/clips` |
+| 新建/受理/结束借阅凭证 | `POST /api/clips/loans`、`/loans/{loan_no}/accept`、`/loans/{loan_no}/end` |
+| 技艺图谱按凭证发放片段 | `POST /api/clips/loans/{loan_no}/issue` |
+| 资料员更正限阅主持教员 | `POST /api/clips/loans/{loan_no}/reassign` |
+| 提交播放申请 / 设备起播 | `POST /api/clips/loans/{loan_no}/requests`、`.../requests/{request_no}/start` |
+| 直接播放并写回执 | `POST /api/clips/loans/{loan_no}/play` |
+| 改派与播放同时到达 | `POST /api/clips/loans/{loan_no}/concurrent` |
+| 公开版教材（自动剔除限阅段） | `GET /api/clips/loans/{loan_no}/public-textbook` |
+| 原授权班次独立查阅限阅段 | `POST /api/clips/loans/{loan_no}/review` |
+| 回执核对 / 重新打开回执 | `GET /api/clips/receipts`、`GET /api/clips/receipts/{receipt_no}` |
+| 按课次核对当时许可范围 | `GET /api/clips/loans/{loan_no}/verification` |
+
+权限规则：
+
+- 教员只能用本班借阅凭证播放；外班即使持有原借阅号也会被 `OUT_OF_CLASS` 明确拒绝。
+- 限阅片段只能由当前的限阅主持教员现场播放；资料员改派后，原教员未起播的申请作废，
+  但其公开片段权限保留。
+- 公开教材只收 `公开` 片段，限阅段以 `CLOSED_IN_PUBLIC_TEXTBOOK` 拒绝，并只供原授权班次查阅。
+- 回执冻结播放当时的片段号、允许片段清单和许可范围，结课或改派后重新打开仍可核对。
 
 ## 约定
 
